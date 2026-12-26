@@ -525,6 +525,7 @@ Example:
       env_file:
         postgres-credentials.env
       volumes:
+        # Use /var/lib/postgresql for postgres 18 and later
         - pgdata:/var/lib/postgresql/data
 
     volumes:

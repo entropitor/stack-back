@@ -298,3 +298,29 @@ class AutoBackupAllTests(BaseTestCase):
         mounts = mysql_service.filter_mounts()
         print(mounts)
         self.assertEqual(len(mounts), 0)
+
+    def test_postgres_data_volume_is_not_backed_up_as_files(self):
+        """Postgres 18 moved its volume from .../postgresql/data to .../postgresql"""
+        containers = self.createContainers()
+        for version, path in (
+            ("17", "/var/lib/postgresql/data"),
+            ("18", "/var/lib/postgresql"),
+        ):
+            containers.append(
+                {
+                    "service": f"postgres{version}",
+                    "image": f"postgres:{version}",
+                    "mounts": [
+                        {"Source": "/srv/db", "Destination": path, "Type": "bind"},
+                        {"Source": "/srv/x", "Destination": "/x", "Type": "bind"},
+                    ],
+                }
+            )
+        with mock.patch(
+            list_containers_func, fixtures.containers(containers=containers)
+        ):
+            cnt = RunningContainers()
+
+        for service in ("postgres17", "postgres18"):
+            mounts = cnt.get_service(service).filter_mounts()
+            self.assertEqual([m.destination for m in mounts], ["/x"], msg=service)

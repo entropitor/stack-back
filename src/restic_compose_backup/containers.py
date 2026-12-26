@@ -242,6 +242,7 @@ class Container:
             "/var/lib/mysql",
             "/var/lib/mariadb",
             "/var/lib/postgresql/data",
+            "/var/lib/postgresql",  # postgres 18 and later
         ]
 
         # If exclude_bind_mounts is true, only volume mounts are kept in the list of mounts
