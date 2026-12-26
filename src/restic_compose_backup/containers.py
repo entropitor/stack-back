@@ -141,7 +141,10 @@ class Container:
         path is mounted at more than one destination.
             ['/home/user1:/mnt/vol2:rw', ...]
         """
-        return [f"{mount.source}:{mount.destination}:rw" for mount in self._mounts]
+        return [
+            f"{mount.source}:{mount.destination}:{'ro' if mount.read_only else 'rw'}"
+            for mount in self._mounts
+        ]
 
     @property
     def backup_enabled(self) -> bool:
@@ -385,6 +388,11 @@ class Mount:
     def destination(self) -> str:
         """Destination path for the volume mount in the container"""
         return self._data.get("Destination")
+
+    @property
+    def read_only(self) -> bool:
+        """Is this mounted read-only in the container?"""
+        return not self._data.get("RW", True)
 
     def __repr__(self) -> str:
         return str(self)

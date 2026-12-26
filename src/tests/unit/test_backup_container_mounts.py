@@ -70,3 +70,26 @@ class BackupContainerMountTests(BaseTestCase):
         ):
             mounts = RunningContainers().generate_backup_mounts()
         self.assertEqual(mounts, ["/srv/web:/volumes/web/data:ro"])
+
+    def test_read_only_mounts_stay_read_only(self):
+        """A read-only mount of the backup container must not become writable"""
+        containers = self.createContainers()
+        containers[0]["mounts"] = [
+            {
+                "Source": "/volumes",
+                "Destination": "/volumes/host",
+                "Type": "bind",
+                "RW": False,
+            },
+            {
+                "Source": "/srv/cache",
+                "Destination": "/cache",
+                "Type": "bind",
+                "RW": True,
+            },
+        ]
+        with mock.patch(
+            list_containers_func, fixtures.containers(containers=containers)
+        ):
+            mounts = RunningContainers().this_container.bind_mounts
+        self.assertEqual(mounts, ["/volumes:/volumes/host:ro", "/srv/cache:/cache:rw"])
