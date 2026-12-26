@@ -471,8 +471,12 @@ class RunningContainers:
         return self.backup_process_container is not None
 
     def containers_for_backup(self) -> list[Container]:
-        """Obtain all containers with backup enabled"""
-        return [container for container in self.containers if container.backup_enabled]
+        """Obtain all compose containers with backup enabled"""
+        return [
+            container
+            for container in self.containers
+            if container.backup_enabled and container.service_name
+        ]
 
     def generate_backup_mounts(self, dest_prefix="/volumes") -> dict:
         """Generate mounts for backup for the entire compose setup"""

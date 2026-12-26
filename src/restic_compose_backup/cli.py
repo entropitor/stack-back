@@ -136,6 +136,14 @@ def status(config, containers):
                     container.service_name,
                 )
 
+    for container in containers.containers:
+        if (
+            container.backup_enabled
+            and not container.service_name
+            and not container.is_backup_process_container
+        ):
+            logger.warning("Skipping %s: not part of a compose project", container.name)
+
     if len(backup_containers) == 0:
         logger.info("No containers in the project has 'stack-back.*' label")
 
