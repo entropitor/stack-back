@@ -496,15 +496,22 @@ when using the official postgres_ image.
 
     POSTGRES_USER
     POSTGRES_PASSWORD
-    POSTGRES_DB
 
-Backups are done by dumping the ``POSTGRES_DB`` directly into
-restic through stdin using ``pg_dump``. It will appear
-in restic as a separate snapshot with path
-``/databases/<service_name>/<POSTGRES_DB>.sql``.
+Every database that accepts connections, except templates, is
+dumped directly into restic through stdin using ``pg_dump``.
+Each one appears in restic as a separate snapshot with path
+``/databases/<service_name>/<database>.sql``. Special characters
+in the database name are URL-quoted.
 
-.. warning:: Currently only the ``POSTGRES_DB`` database
-             is dumped.
+Roles and tablespaces are dumped with ``pg_dumpall --globals-only``
+to ``/databases/<service_name>/%roles.sql``. Restore this file
+before the databases.
+
+With ``INCLUDE_PROJECT_NAME`` the paths start with
+``/databases/<project_name>/<service_name>``.
+
+If one database fails, the others are still backed up and the
+backup is reported as failed.
 
 Example:
 

@@ -1,4 +1,6 @@
+import logging
 from pathlib import Path
+from urllib.parse import quote
 
 from restic_compose_backup.containers import Container
 from restic_compose_backup.config import config, Config
@@ -7,6 +9,11 @@ from restic_compose_backup import (
     restic,
 )
 from restic_compose_backup import utils
+
+logger = logging.getLogger(__name__)
+
+# File name of the roles dump
+ROLES = "%roles"
 
 
 class MariadbContainer(Container):
@@ -182,28 +189,80 @@ class PostgresContainer(Container):
             == 0
         )
 
-    def dump_command(self) -> list:
-        """list: create a dump command restic and use to send data through stdin"""
-        # NOTE: Backs up a single database from POSTGRES_DB env var
+    def list_databases(self) -> list:
+        """list: names of every database that accepts connections"""
         creds = self.get_credentials()
+        client = utils.docker_client()
+        exit_code, (stdout, stderr) = client.containers.get(self.id).exec_run(
+            [
+                "psql",
+                f"--username={creds['username']}",
+                "--dbname=postgres",
+                "--no-psqlrc",
+                "--tuples-only",
+                "--no-align",
+                "--command=SELECT datname FROM pg_database "
+                "WHERE datallowconn AND NOT datistemplate ORDER BY datname",
+            ],
+            demux=True,
+            environment=self.dump_environment(),
+        )
+        databases = (stdout or b"").decode().splitlines()
+        if exit_code != 0 or not databases:
+            raise RuntimeError(
+                f"Could not list databases in {self.service_name}: "
+                f"{(stderr or b'').decode().strip()}"
+            )
+        return databases
+
+    def dump_environment(self) -> dict:
+        return {"PGPASSWORD": self.get_credentials()["password"] or ""}
+
+    def dump_command(self, database: str) -> list:
+        """list: create a dump command restic and use to send data through stdin"""
+        # Quoted because pg_dump reads a name like "host=x" as a connection string
+        escaped = database.replace("\\", "\\\\").replace("'", "\\'")
         return [
             "pg_dump",
-            f"--username={creds['username']}",
-            creds["database"],
+            f"--username={self.get_credentials()['username']}",
+            f"--dbname=dbname='{escaped}'",
+        ]
+
+    def globals_command(self) -> list:
+        """list: dump roles and tablespaces, which pg_dump leaves out"""
+        return [
+            "pg_dumpall",
+            "--globals-only",
+            f"--username={self.get_credentials()['username']}",
         ]
 
     def backup(self):
-        config = Config()
-        creds = self.get_credentials()
+        """Back up roles and every database, each as its own restic snapshot"""
+        jobs = [(ROLES, self.globals_command())]
+        # Database names are quoted, so none of them can collide with ROLES
+        jobs += [
+            (quote(db, safe=" "), self.dump_command(db)) for db in self.list_databases()
+        ]
+        result = 0
+        for name, command in jobs:
+            # Carry on after a failure so one bad database can't block the rest
+            try:
+                exit_code = restic.backup_from_stdin(
+                    Config().repository,
+                    self.backup_destination_path(name),
+                    self.id,
+                    command,
+                    environment=self.dump_environment(),
+                )
+            except Exception as ex:
+                logger.exception(ex)
+                exit_code = 1
+            if exit_code != 0:
+                logger.error("Failed to back up %s in %s", name, self.service_name)
+                result = exit_code
+        return result
 
-        return restic.backup_from_stdin(
-            config.repository,
-            self.backup_destination_path(),
-            self.id,
-            self.dump_command(),
-        )
-
-    def backup_destination_path(self) -> str:
+    def backup_destination_path(self, name: str = None) -> str:
         destination = Path("/databases")
 
         if utils.is_true(config.include_project_name):
@@ -212,6 +271,7 @@ class PostgresContainer(Container):
                 destination /= project_name
 
         destination /= self.service_name
-        destination /= f"{self.get_credentials()['database']}.sql"
+        if name is None:
+            return destination
 
-        return destination
+        return destination / f"{name}.sql"

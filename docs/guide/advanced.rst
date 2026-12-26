@@ -25,5 +25,6 @@ Inner workings
 * Volumes are mounted to `/volumes/<service_name>/<path>`
   in the backup process container. `/volumes` is pushed into restic
 * Databases are backed up from stdin / dumps into restic using path
-  `/databases/<service_name>/dump.sql`
+  `/databases/<service_name>/all_databases.sql`, or one
+  `/databases/<service_name>/<database>.sql` per database for postgres
 * Cron triggers backup at 2AM every day

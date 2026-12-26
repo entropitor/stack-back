@@ -88,9 +88,11 @@ Example output::
     19928e1c  2019-12-09 02:07:44  b3038db04ec1              /volumes
     7a642f37  2019-12-09 02:07:45  b3038db04ec1              /databases/mysql/all_databases.sql
     883dada4  2019-12-09 02:07:46  b3038db04ec1              /databases/mariadb/all_databases.sql
+    5b0c1f7e  2019-12-09 02:07:47  b3038db04ec1              /databases/postgres/%roles.sql
+    c41d93a8  2019-12-09 02:07:47  b3038db04ec1              /databases/postgres/postgres.sql
     76ef2457  2019-12-09 02:07:47  b3038db04ec1              /databases/postgres/test.sql
     ---------------------------------------------------------------------------------------------
-    4 snapshots
+    6 snapshots
 
 backup
 ~~~~~~
