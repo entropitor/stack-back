@@ -175,10 +175,21 @@ Alerts can be tested using the ``rcb alerts`` command.
 This will send a test message to all configured alert
 backends.
 
+EMAIL_SEND_FROM
+~~~~~~~~~~~~~~~
+
+The email address to send alerts from. If not set,
+``EMAIL_HOST_USER`` is used.
+
+Alerts can be tested using the ``rcb alerts`` command.
+This will send a test message to all configured alert
+backends.
+
 EMAIL_SEND_TO
 ~~~~~~~~~~~~~
 
-The email address to send alerts
+The email address to send alerts to. Separate multiple
+addresses with a comma. No email is sent if this is empty.
 
 Alerts can be tested using the ``rcb alerts`` command.
 This will send a test message to all configured alert
