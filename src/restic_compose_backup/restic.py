@@ -78,18 +78,22 @@ def backup_from_stdin(
         dest_command, stdin=PIPE, stdout=PIPE, stderr=PIPE, bufsize=65536
     )
 
-    # Send the output of the source command over to restic in the chunks received
-    for stdout_chunk, stderr_chunk in stream:
-        if stdout_chunk:
-            dest_process.stdin.write(stdout_chunk)
-        if stderr_chunk:
-            source_stderr += stderr_chunk.decode()
-
-    # Wait for restic to finish
-    stdout, stderr = dest_process.communicate()
+    source_exit = None
+    try:
+        # Send the output of the source command over to restic in the chunks received
+        for stdout_chunk, stderr_chunk in stream:
+            if stdout_chunk:
+                dest_process.stdin.write(stdout_chunk)
+            if stderr_chunk:
+                source_stderr += stderr_chunk.decode()
+        source_exit = client.api.exec_inspect(exec_id).get("ExitCode")
+    finally:
+        # Restic saves whatever it got as a normal snapshot once stdin closes
+        if source_exit != 0:
+            dest_process.terminate()
+        stdout, stderr = dest_process.communicate()
 
     # Ensure both processes exited with code 0
-    source_exit = client.api.exec_inspect(exec_id).get("ExitCode")
     dest_exit = dest_process.poll()
     exit_code = source_exit or dest_exit
 
